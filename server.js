@@ -286,9 +286,44 @@ function waProviderOf(c) {
   if (p === '11za' || p === 'meta') return p;
   return c.elevenzaToken && !c.waToken ? '11za' : 'meta';
 }
-async function sendWhatsApp11za({ c, w, num, params, name }) {
-  if (!c.elevenzaToken || !c.elevenzaOrigin) throw httpErr(400, 'WhatsApp (11za) is not set up. Add the 11za auth token and origin website in Settings → Server & API keys.');
-  if (!w.templateName) throw httpErr(400, 'Set the approved 11za template name in Settings → WhatsApp.');
+/* WhatsApp numbers (channels): "main" uses the original settings; more numbers can be added in Settings → WhatsApp,
+   each with its own provider account and approved template, and chosen per customer category. */
+const WA_CRED_KEYS = ['provider', 'elevenzaUrl', 'elevenzaOrigin', 'elevenzaToken', 'waPhoneNumberId', 'waApiVersion', 'waToken'];
+const WA_CRED_SECRET = ['elevenzaToken', 'waToken'];
+const WA_LEGACY = { provider: 'waProvider', elevenzaUrl: 'elevenzaUrl', elevenzaOrigin: 'elevenzaOrigin', elevenzaToken: 'elevenzaToken', waPhoneNumberId: 'waPhoneNumberId', waApiVersion: 'waApiVersion', waToken: 'waToken' };
+const chanIdOk = id => /^[a-z0-9_]{1,24}$/.test(id);
+const chanEnv = (id, k) => `${ENV_MAP[WA_LEGACY[k]]}_${id.toUpperCase()}`; // e.g. ELEVENZA_AUTH_TOKEN_PTFE
+function waChannelDef(id) {
+  const w = comms().wa;
+  if (id === 'main') return { id, name: w.mainName || 'Main number', mode: w.mode || 'template', templateName: w.templateName || '', templateLang: w.templateLang || 'en' };
+  const d = (Array.isArray(w.channels) ? w.channels : []).find(x => x && x.id === id);
+  return d ? { mode: 'template', templateLang: 'en', ...d } : null;
+}
+function waCreds(id) {
+  const c = getConfig();
+  if (id === 'main') { const o = {}; for (const k of WA_CRED_KEYS) o[k] = c[WA_LEGACY[k]] || ''; o.provider = waProviderOf(c); return o; }
+  const o = { ...((c.waChannels || {})[id] || {}) };
+  for (const k of WA_CRED_KEYS) if (process.env[chanEnv(id, k)]) o[k] = process.env[chanEnv(id, k)];
+  o.provider = String(o.provider || '').toLowerCase() === 'meta' ? 'meta' : '11za';
+  return o;
+}
+const waLocked = id => WA_CRED_KEYS.filter(k => id === 'main' ? !!process.env[ENV_MAP[WA_LEGACY[k]]] : !!process.env[chanEnv(id, k)]);
+const waReady = cr => cr.provider === '11za' ? !!(cr.elevenzaToken && cr.elevenzaOrigin) : !!(cr.waPhoneNumberId && cr.waToken);
+function waChannelIds() {
+  const w = comms().wa, c = getConfig();
+  return [...new Set(['main', ...(Array.isArray(w.channels) ? w.channels.map(x => x && x.id).filter(chanIdOk) : []), ...Object.keys(c.waChannels || {}).filter(chanIdOk)])];
+}
+function waPublic(id) {
+  const cr = waCreds(id), o = { id, provider: cr.provider, ready: waReady(cr), locked: waLocked(id) };
+  for (const k of WA_CRED_KEYS) if (k !== 'provider') { if (WA_CRED_SECRET.includes(k)) o[k + 'Set'] = !!cr[k]; else o[k] = cr[k] || ''; }
+  o.envNames = id === 'main' ? null : Object.fromEntries(WA_CRED_KEYS.map(k => [k, chanEnv(id, k)]));
+  return o;
+}
+
+async function sendWhatsApp11za({ c, w, num, params, name, chName }) {
+  const where = chName ? ` for "${chName}"` : '';
+  if (!c.elevenzaToken || !c.elevenzaOrigin) throw httpErr(400, `WhatsApp (11za) is not set up${where}. Add the 11za auth token and origin website in Settings → WhatsApp.`);
+  if (!w.templateName) throw httpErr(400, `Set the approved 11za template name${where} in Settings → WhatsApp.`);
   const data = (Array.isArray(params) ? params : []).map(p => String(p).replace(/\s*\n\s*/g, ' ').replace(/\s{4,}/g, '   ').slice(0, 1024));
   const body = {
     authToken: c.elevenzaToken, name: String(name || 'Customer').slice(0, 100), sendto: num, originWebsite: c.elevenzaOrigin,
@@ -304,14 +339,20 @@ async function sendWhatsApp11za({ c, w, num, params, name }) {
   const dd = j && (j.data || j.Data), id = j && (j.messageId || j.MessageId || j.id || (dd && typeof dd === 'object' && (dd.messageId || dd.MessageId || dd.id || dd.wamid)) || j.wamid);
   return { id: id ? String(id) : '' };
 }
-async function sendWhatsApp({ to, text, params, name }) {
-  const c = getConfig(), w = comms().wa;
+async function sendWhatsApp({ to, text, params, name, channel, category }) {
+  const wa = comms().wa;
+  let id = String(channel || '').toLowerCase();
+  if (!id && category && wa.catChannel && wa.catChannel[category]) id = String(wa.catChannel[category]).toLowerCase();
+  if (!id) id = 'main';
+  const w = chanIdOk(id) && waChannelDef(id);
+  if (!w) throw httpErr(400, 'That WhatsApp number no longer exists. Check Settings → WhatsApp.');
+  const c = waCreds(id), chName = id === 'main' ? '' : w.name;
   const num0 = String(to || '').replace(/\D/g, '');
-  if (waProviderOf(c) === '11za') {
+  if (c.provider === '11za') {
     if (num0.length < 10 || num0.length > 15) throw httpErr(400, 'Enter the WhatsApp number with country code, e.g. 919876543210.');
-    return sendWhatsApp11za({ c, w, num: num0, params, name });
+    return { ...(await sendWhatsApp11za({ c, w, num: num0, params, name, chName })), channel: id };
   }
-  if (!c.waPhoneNumberId || !c.waToken) throw httpErr(400, 'WhatsApp is not set up. Add your phone number ID and access token in Settings → Server & API keys.');
+  if (!c.waPhoneNumberId || !c.waToken) throw httpErr(400, `WhatsApp is not set up${chName ? ` for "${chName}"` : ''}. Add the phone number ID and access token in Settings → WhatsApp.`);
   const num = String(to || '').replace(/\D/g, '');
   if (num.length < 10 || num.length > 15) throw httpErr(400, 'Enter the WhatsApp number with country code, e.g. 919876543210.');
   let payload;
@@ -328,7 +369,7 @@ async function sendWhatsApp({ to, text, params, name }) {
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw httpErr(502, 'WhatsApp rejected the message: ' + ((j.error && (j.error.error_user_msg || j.error.message)) || r.status));
-  return { id: j.messages && j.messages[0] && j.messages[0].id };
+  return { id: j.messages && j.messages[0] && j.messages[0].id, channel: id };
 }
 
 async function placeCall({ to, context }) {
@@ -353,10 +394,10 @@ function route(kind, fn) {
     const b = req.body || {};
     try {
       const out = await fn(b);
-      outbox({ kind, by: req.user, cn: b.cn, to: b.to, ok: true, id: out.id });
-      res.json({ ok: true, id: out.id || '' });
+      outbox({ kind, by: req.user, cn: b.cn, to: b.to, ...(out.channel ? { channel: out.channel } : {}), ok: true, id: out.id });
+      res.json({ ok: true, id: out.id || '', ...(out.channel ? { channel: out.channel } : {}) });
     } catch (e) {
-      outbox({ kind, by: req.user, cn: b.cn, to: b.to, ok: false, error: e.message });
+      outbox({ kind, by: req.user, cn: b.cn, to: b.to, ...(b.channel ? { channel: b.channel } : {}), ok: false, error: e.message });
       res.status(e.status || 500).json({ error: e.message || 'Sending failed.' });
     }
   };
@@ -364,7 +405,38 @@ function route(kind, fn) {
 app.post('/api/send/email', auth, route('email', sendEmail));
 app.post('/api/send/whatsapp', auth, route('whatsapp', sendWhatsApp));
 app.post('/api/call', auth, route('call', placeCall));
-app.post('/api/test/whatsapp', auth, route('test-whatsapp', b => sendWhatsApp({ to: b.to, params: b.params, name: b.name || 'Test', text: 'Test message from Credit Control Desk' })));
+app.post('/api/test/whatsapp', auth, route('test-whatsapp', b => sendWhatsApp({ to: b.to, params: b.params, name: b.name || 'Test', channel: b.channel || 'main', text: 'Test message from Credit Control Desk' })));
+
+/* WhatsApp numbers: account details per number (secrets never sent to the browser) */
+app.get('/api/wa/channels', auth, (req, res) => res.json({ channels: waChannelIds().map(waPublic) }));
+app.put('/api/wa/creds', auth, (req, res) => {
+  const b = req.body || {}, id = String(b.id || '').toLowerCase();
+  if (!chanIdOk(id)) return res.status(400).json({ error: 'Invalid WhatsApp number ID.' });
+  const file = readJson(CONFIG_FILE, {}), locked = waLocked(id);
+  const tgt = id === 'main' ? null : ((file.waChannels = file.waChannels || {})[id] = file.waChannels[id] || {});
+  for (const k of WA_CRED_KEYS) {
+    if (locked.includes(k) || !(k in b)) continue;
+    let v = String(b[k] ?? '').trim();
+    if (WA_CRED_SECRET.includes(k) && !v) continue; // blank secret = keep existing
+    if (k === 'provider') v = v === 'meta' ? 'meta' : '11za';
+    if (id === 'main') file[WA_LEGACY[k]] = v; else tgt[k] = v;
+  }
+  file.savedAt = new Date().toISOString();
+  writeJsonAtomic(CONFIG_FILE, file);
+  try { fs.chmodSync(CONFIG_FILE, 0o600); } catch (_) {}
+  if (storage) storage.pushConfig();
+  res.json({ ok: true, channel: waPublic(id) });
+});
+app.delete('/api/wa/creds/:id', auth, (req, res) => {
+  const id = String(req.params.id || '').toLowerCase();
+  if (!chanIdOk(id) || id === 'main') return res.status(400).json({ error: 'This WhatsApp number cannot be removed.' });
+  const file = readJson(CONFIG_FILE, {});
+  if (file.waChannels) delete file.waChannels[id];
+  file.savedAt = new Date().toISOString();
+  writeJsonAtomic(CONFIG_FILE, file);
+  if (storage) storage.pushConfig();
+  res.json({ ok: true });
+});
 app.post('/api/test/email', auth, route('test-email', b => sendEmail({ to: b.to, subject: 'Credit Control Desk – test email', body: 'This is a test email from your Credit Control Desk server. Email sending is working.' })));
 
 /* Microsoft Dynamics 365 Business Central */

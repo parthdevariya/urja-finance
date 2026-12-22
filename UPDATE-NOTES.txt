@@ -1,12 +1,9 @@
-Credit Control Desk – update v6 (WhatsApp through 11za) — includes v5 (Supabase database)
+Credit Control Desk – update v7 (several WhatsApp numbers, chosen per customer category)
 
-Replace these files in your repository (same folders), commit and push. Render redeploys automatically.
-  server.js, supabase.js, public/dashboard.html, README.md
-
-WhatsApp through 11za
-  Settings → Server & API keys → WhatsApp: Provider = 11za, Origin website, 11za auth token
-  (API URL can stay blank), then "Send test WhatsApp".
-  Settings → WhatsApp: approved template name, language code, and template variables in order.
-  On Render, add: WA_PROVIDER=11za, ELEVENZA_AUTH_TOKEN, ELEVENZA_ORIGIN_WEBSITE.
-
-Supabase database (v5): see Settings → Database and the README.
+Settings → WhatsApp
+  - WhatsApp numbers: each number has a name, business number, provider (11za or Meta),
+    its own 11za token / origin website (or Meta IDs), approved template, language,
+    variables, and a "Send test WhatsApp" button. "+ Add WhatsApp number" adds more.
+  - WhatsApp number for each customer category: e.g. CPT → PTFE sales.
+  - The message window shows which number a reminder is sent from; the Activity log records it.
+The main number keeps its existing settings (and environment variables).

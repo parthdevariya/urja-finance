@@ -62,6 +62,12 @@ Use **Send test email** to check SMTP.
 
 Environment variables (recommended on Render): `WA_PROVIDER=11za`, `ELEVENZA_AUTH_TOKEN`, `ELEVENZA_ORIGIN_WEBSITE`, optional `ELEVENZA_API_URL`.
 
+### More than one WhatsApp number
+
+**Settings → WhatsApp → + Add WhatsApp number** adds another number (channel) with its own provider (11za or Meta), account details, approved template and variables, and a test button. Under **WhatsApp number for each customer category**, choose which number each category uses (for example CPT → PTFE sales). Categories left on *Main number* use the first number.
+
+Each extra number gets an ID (shown on its card, e.g. `ptfe_sales`). Its keys can also be set as environment variables by adding the ID in capitals to the usual names, e.g. `ELEVENZA_AUTH_TOKEN_PTFE_SALES` and `ELEVENZA_ORIGIN_WEBSITE_PTFE_SALES`.
+
 ### WhatsApp template (needed for the first message to a customer)
 
 WhatsApp only allows **approved templates** for business-initiated messages. Create a *Utility* template in WhatsApp Manager, for example:
