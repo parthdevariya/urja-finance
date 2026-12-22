@@ -547,6 +547,27 @@ tr.clickrow:hover td{background:var(--surface-2)}
 .rtcats input{border:1px solid var(--line-strong);background:var(--surface);border-radius:6px;padding:7px 9px;font-size:13.5px;width:100%;min-width:0}
 .rtcats input.bad,#emReply.bad,#cmReply.bad{border-color:var(--crit);background:var(--crit-soft)}
 @media (max-width:700px){.rtcats{grid-template-columns:1fr}.rtcats label{grid-template-columns:110px minmax(0,1fr)}}
+.wach{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.wach .wh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.wach .wh b{font-size:14.5px}
+.wach .wh .num{font-size:11.5px;color:var(--ink-3)}
+.wach .wh .sp{flex:1}
+.wach .st{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--surface-2);color:var(--ink-3)}
+.wach .st.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.wach .st.no{background:var(--crit-soft);color:var(--crit)}
+.wach .cats{display:flex;gap:4px;flex-wrap:wrap}
+.wach .vc{font-size:11.5px;color:var(--ink-3);font-weight:400}
+.wach .tst{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;border-top:1px dashed var(--line);padding-top:10px}
+.wach .tst .fld{flex:1;min-width:190px}
+.wach .envh{font-size:11.5px;color:var(--ink-3)}
+.wach .envh code{font-family:var(--mono);font-size:11px}
+.wamap{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px 16px}
+.wamap label{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:center;font-size:12.5px}
+.wamap label b{display:flex;flex-direction:column;font-weight:500;min-width:0}
+.wamap label b em{font-style:normal;font-size:11px;color:var(--ink-3);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wamap select{border:1px solid var(--line-strong);background:var(--surface);border-radius:6px;padding:6px 8px;font-size:13.5px;width:100%;min-width:0}
+.wamap select.cust{border-color:var(--brand);font-weight:600}
+@media (max-width:700px){.wamap{grid-template-columns:1fr}.wamap label{grid-template-columns:110px minmax(0,1fr)}.wach{padding:12px}}
 .gnew{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--brand-deep);background:color-mix(in srgb,var(--brand) 14%,transparent);border-radius:4px;padding:1px 5px;margin-left:6px}
 .gtag{display:inline-flex;align-items:center;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.03em;border:1px solid var(--line-strong);border-radius:4px;padding:0 5px;color:var(--ink-2);background:var(--surface-2);vertical-align:1px}
 .gtag.none{color:var(--ink-3);border-style:dashed}
@@ -931,13 +952,12 @@ tr.clickrow:hover td{background:var(--surface-2)}
       </form>
 
       <form class="spane" data-sp="wa" hidden id="fWa">
-        <div class="frow">
-          <label class="fld" for="waBiz">Your WhatsApp Business number<input id="waBiz" data-k="wa.businessNumber" placeholder="+91 98xxx xxxxx"></label>
-          <label class="fld" for="waMode">Send method (self-hosted app)<select id="waMode" data-k="wa.mode"><option value="template">Approved template (business-initiated)</option><option value="text">Free text (only within 24 h of customer's last message)</option></select><span class="h">With 11za, the approved template is always used.</span></label>
-          <label class="fld" for="waTpl">Template name<input id="waTpl" data-k="wa.templateName" placeholder="payment_reminder"><span class="h">Exactly as approved in WhatsApp Manager</span></label>
-          <label class="fld" for="waLang">Template language code<input id="waLang" data-k="wa.templateLang" placeholder="en"></label>
-        </div>
-        <label class="fld" for="waParams">Template body variables, in order<input id="waParams" data-k="wa.templateParams" placeholder="{contact}|{total}|{invoice_list_short}|{oldest_days}"><span class="h">Separated by |. Value 1 fills {{1}} in your approved template, value 2 fills {{2}}, and so on.</span></label>
+        <h4 style="margin-top:0">WhatsApp numbers</h4>
+        <div class="ph-help">Each WhatsApp number (channel) has its own account details and approved template. Add as many as you need, then choose below which number each customer category uses. Customers in a category with no number chosen get the <b>Main number</b>.</div>
+        <div id="waChans"></div>
+        <div><button class="btn" type="button" id="waAddCh">+ Add WhatsApp number</button></div>
+        <h4>WhatsApp number for each customer category</h4>
+        <div class="wamap" id="waCatMap"></div>
         <h4>Overdue message</h4>
         <label class="fld" for="waOd">Message<textarea id="waOd" data-k="wa.msgOd" style="min-height:160px"></textarea></label>
         <h4>Due-soon message</h4>
@@ -1076,24 +1096,7 @@ tr.clickrow:hover td{background:var(--surface-2)}
             <label class="fld" for="kSmtpPass">Password / app password<input id="kSmtpPass" name="smtpPass" type="password" autocomplete="new-password" data-secret></label>
           </div>
           <h4>WhatsApp</h4>
-          <div class="frow">
-            <label class="fld" for="kWaProv">Provider<select id="kWaProv" name="waProvider"><option value="11za">11za (WhatsApp Business API)</option><option value="meta">Meta WhatsApp Cloud API (direct)</option></select></label>
-          </div>
-          <div class="frow" id="kWa11za">
-            <label class="fld" for="kZaUrl">11za API URL<input id="kZaUrl" name="elevenzaUrl" type="url" placeholder="https://api.11za.in/apis/template/sendTemplate"><span class="h">Leave blank for the standard sendTemplate URL</span></label>
-            <label class="fld" for="kZaOrigin">Origin website<input id="kZaOrigin" name="elevenzaOrigin" type="url" placeholder="https://urjafabrics.com/"><span class="h">As registered on your 11za account</span></label>
-            <label class="fld" for="kZaTok">11za auth token<input id="kZaTok" name="elevenzaToken" type="password" autocomplete="new-password" data-secret><span class="h">From 11za → Developer / API settings. Stored on the server only.</span></label>
-          </div>
-          <div class="frow" id="kWaMeta">
-            <label class="fld" for="kWaPid">Phone number ID<input id="kWaPid" name="waPhoneNumberId"></label>
-            <label class="fld" for="kWaVer">Graph API version<input id="kWaVer" name="waApiVersion" placeholder="v21.0"></label>
-            <label class="fld" for="kWaTok">Permanent access token<input id="kWaTok" name="waToken" type="password" autocomplete="new-password" data-secret></label>
-          </div>
-          <div class="ph-help" id="kWaHelp"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
-            <label class="fld" for="kWaTestTo" style="flex:1;min-width:200px">Send a test WhatsApp to<input id="kWaTestTo" inputmode="tel" placeholder="91 98765 43210"><span class="h">Uses your approved template from Settings → WhatsApp, with sample values. Save the keys first.</span></label>
-            <button class="btn" type="button" id="kTestWa">Send test WhatsApp</button>
-          </div>
+          <div class="ph-help">WhatsApp numbers, their 11za / Meta account details and templates are set up in <b>Settings → WhatsApp</b>.</div>
           <h4>OmniDim</h4>
           <div class="frow">
             <label class="fld" for="kOmni">OmniDim API key<input id="kOmni" name="omniApiKey" type="password" autocomplete="new-password" data-secret></label>
@@ -2094,7 +2097,7 @@ function callContext(c, rows, kind){
     currency: "INR", total_due: Math.round(tot*100)/100, total_due_text: ctx.total, invoice_count: rows.length,
     oldest_days_overdue: +ctx.oldest_days,
     invoices: rows.map(r => ({number: r.no, invoice_date: dmy(fromIso(r.d)), due_date: dmy(fromIso(r.du)), amount_due: r.r, days_overdue: Math.max(0, r.od), po: r.ex || ""})),
-    as_of: ctx.as_of, language: S.comms.voice.language, callback_number: S.comms.wa.businessNumber || "",
+    as_of: ctx.as_of, language: S.comms.voice.language, callback_number: (C && waChannelFor(C.cn).number) || S.comms.wa.businessNumber || "",
     instructions: fill(S.comms.voice.instructions, ctx)
   };
 }
@@ -2168,7 +2171,7 @@ function regen(ch){
 }
 function waParams(){
   const {ctx} = draftCtx(C.c, selRows(), "wa");
-  return String(S.comms.wa.templateParams || "").split("|").map(t => t.trim()).filter(Boolean)
+  return String(waChannelFor(C.cn).templateParams || "").split("|").map(t => t.trim()).filter(Boolean)
     .map(t => fill(t, ctx).replace(/\s*\n\s*/g, " ").replace(/\s{4,}/g, "   ").slice(0, 1000));
 }
 function renderCompose(){
@@ -2196,12 +2199,13 @@ function renderCompose(){
       : `<span class="note">Sending is manual here.${C.f.replyTo ? " Set Reply-to to " + esc(C.f.replyTo) + " in your mail app." : ""} Use "Copy email" if the mail-app link doesn't open.</span>${srvLink}<button class="btn" type="button" id="cmCopy">Copy email</button>${mailto ? `<a class="btn" href="${esc(mailto)}" id="cmMailto">Open in mail app</a>` : ""}<button class="btn primary" type="button" id="cmMark">Mark as sent</button>`;
   } else if (C.ch === "wa"){
     const n = C.f.waTo || ""; const ph = C.phones.find(p => p.num === n);
-    const params = waParams();
+    const params = waParams(), wch = waChannelFor(C.cn), wprov = waProv(wch.id);
     body = `<div class="frow">${kindSel}<label class="fld" for="cmWaSel">WhatsApp number<select id="cmWaSel" data-first>${phoneOpts(n)}</select></label><label class="fld" for="cmWaTo">Number with country code<input id="cmWaTo" data-f="waTo" inputmode="tel" value="${esc(n)}" placeholder="919876543210"></label></div>
       ${ph && !ph.mobile ? `<div class="banner warn">This looks like a landline. WhatsApp usually needs a mobile number.</div>` : ""}${!n ? `<div class="banner warn">No WhatsApp number saved for this customer. Type one above, or add it with <button type="button" class="klink" data-profile="${esc(C.cn)}">Edit contacts</button>.</div>` : ""}
       ${pick}
-      ${SERVER && (S.comms.wa.mode === "template" || S.waProvider === "11za")
-        ? `<div class="banner">Your server sends the approved template <b class="num">${esc(S.comms.wa.templateName || "(not set)")}</b> (${esc(S.comms.wa.templateLang || "en")}) with these values:<ol style="margin:6px 0 0;padding-left:20px">${params.map(p => `<li>${esc(p)}</li>`).join("")}</ol>WhatsApp only allows approved templates for the first message to a customer. The text below is for your reference.</div>` : ""}
+      ${SERVER ? `<div class="muted" style="font-size:12.5px">Sent from <b>${esc(wch.name)}</b>${wch.number ? " · " + esc(wch.number) : ""} (customer category ${esc(gLabel(groupOf(C.cn)))})</div>` : ""}
+      ${SERVER && (wch.mode === "template" || wprov === "11za")
+        ? `<div class="banner">Your server sends the approved template <b class="num">${esc(wch.templateName || "(not set)")}</b> (${esc(wch.templateLang || "en")}) with these values:<ol style="margin:6px 0 0;padding-left:20px">${params.map(p => `<li>${esc(p)}</li>`).join("")}</ol>WhatsApp only allows approved templates for the first message to a customer. The text below is for your reference.</div>` : ""}
       <label class="fld" for="cmWaMsg">Message ${regenBtn("wa")}<textarea id="cmWaMsg" data-f="waMsg" data-dirty="wa" style="min-height:230px">${esc(C.f.waMsg)}</textarea></label>`;
     const wa = n ? `https://wa.me/${n.replace(/\D/g,"")}?text=${encodeURIComponent(C.f.waMsg)}` : "";
     foot = SERVER
@@ -2284,9 +2288,10 @@ function wireCompose(){
         entry = {ch:"email", mode:"api", ok:true, to: C.f.to, replyTo: C.f.replyTo, amount: amt, ref: r.id || ""};
         C.f.result = {ok:true, msg:`Email sent to ${C.f.to}.`};
       } else if (C.ch === "wa"){
-        r = await api("POST", "/api/send/whatsapp", {cn: C.cn, to: C.f.waTo.replace(/\D/g,""), text: C.f.waMsg, params: waParams(), name: draftCtx(C.c, selRows(), "wa").ctx.contact});
-        entry = {ch:"wa", mode:"api", ok:true, to: C.f.waTo, amount: amt, ref: r.id || ""};
-        C.f.result = {ok:true, msg:`WhatsApp message accepted for +${C.f.waTo}${r.id ? " (ID " + r.id + ")" : ""}. Delivery status appears in ${S.waProvider === "11za" ? "your 11za dashboard" : "WhatsApp Manager"}.`};
+        const wch = waChannelFor(C.cn);
+        r = await api("POST", "/api/send/whatsapp", {cn: C.cn, to: C.f.waTo.replace(/\D/g,""), text: C.f.waMsg, params: waParams(), name: draftCtx(C.c, selRows(), "wa").ctx.contact, channel: wch.id, category: groupOf(C.cn)});
+        entry = {ch:"wa", mode:"api", ok:true, to: C.f.waTo, amount: amt, ref: r.id || "", via: wch.name};
+        C.f.result = {ok:true, msg:`WhatsApp message accepted for +${C.f.waTo} from ${wch.name}${r.id ? " (ID " + r.id + ")" : ""}. Delivery status appears in ${waProv(wch.id) === "11za" ? "your 11za dashboard" : "WhatsApp Manager"}.`};
       } else {
         const ctx = callContext(C.c, rows, C.kind); ctx.instructions = C.f.voInstr;
         r = await api("POST", "/api/call", {cn: C.cn, to: "+" + C.f.voTo.replace(/\D/g,""), context: ctx});
@@ -2313,6 +2318,7 @@ $("#stabs").querySelectorAll("[data-st]").forEach(b => b.onclick = () => {
   if (b.dataset.st === "db" && SERVER) loadDb();
   if (b.dataset.st === "groups") renderGroupEditor();
   if (b.dataset.st === "email") renderReplyCats();
+  if (b.dataset.st === "wa"){ WAE = null; renderWaSettings(); if (SERVER) loadWaCreds().then(() => renderWaSettings()); }
 });
 document.querySelectorAll("#settingsPanel [data-ph]").forEach(el => el.innerHTML = "Placeholders: " + PLACEHOLDERS.map(([k,d]) => `<code>${k}</code> ${d}`).join(" · "));
 const emailList = v => String(v || "").split(/[,;]/).map(x => x.trim()).filter(Boolean);
@@ -2335,6 +2341,7 @@ function renderComms(){
 ["fEmail","fWa","fVoice","fServer"].forEach(id => $("#" + id).addEventListener("submit", async e => {
   e.preventDefault();
   if (id === "fServer" && SERVER){ await saveServerConfig(); return; }
+  if (id === "fWa" && !collectWa()) return;
   if (id === "fEmail"){
     const bad = [...$("#fEmail").querySelectorAll("[data-rk]"), $("#emReply")].filter(i => !emailsOk(i.value));
     $("#fEmail").querySelectorAll("[data-rk],#emReply").forEach(i => i.classList.toggle("bad", bad.includes(i)));
@@ -2346,6 +2353,7 @@ function renderComms(){
   $("#" + id).querySelectorAll("[data-k]").forEach(el => setPath(S.comms, el.dataset.k, el.value.trim ? (el.tagName === "TEXTAREA" ? el.value : el.value.trim()) : el.value));
   if (db){ try { await db.doc("settings/comms").set(S.comms); toast("Settings saved for everyone"); } catch { toast("Saved on this screen only (no edit permission)"); } }
   else toast("Settings saved on this screen");
+  if (id === "fWa" && SERVER) await saveWaCreds();
   if (C){ regen("email"); regen("wa"); regen("voice"); renderCompose(); }
 }));
 document.querySelectorAll("#settingsPanel [data-reset]").forEach(b => b.onclick = () => {
@@ -2353,32 +2361,12 @@ document.querySelectorAll("#settingsPanel [data-reset]").forEach(b => b.onclick 
   document.querySelectorAll(`#settingsPanel [data-k^="${sec}."]`).forEach(el => el.value = getPath(S.comms, el.dataset.k) ?? "");
   toast("Default text restored. Click Save to keep it.");
 });
-function waProvUi(){
-  const p = $("#kWaProv").value, t = S.comms.wa.templateName;
-  $("#kWa11za").hidden = p !== "11za"; $("#kWaMeta").hidden = p !== "meta";
-  $("#kWaHelp").innerHTML = p === "11za"
-    ? `11za sends <b>approved templates</b> only. Template: <b class="num">${esc(t || "not set")}</b> (${esc(S.comms.wa.templateLang || "en")}) with the variables set in Settings → WhatsApp, in order. Create and get the template approved in your 11za dashboard first.`
-    : `Meta Cloud API: approved template for the first message, or free text within 24 hours of the customer's last message (Settings → WhatsApp).`;
-}
-$("#kWaProv").addEventListener("change", waProvUi);
-$("#kTestWa").onclick = async e => {
-  const to = $("#kWaTestTo").value.replace(/\D/g, ""), btn = e.currentTarget;
-  if (to.length < 10){ toast("Enter the WhatsApp number with country code"); return; }
-  const num = to.length === 10 ? "91" + to : to;
-  const sample = {contact:"Test Customer", customer:"Test Customer", customer_no:"TEST-0001", company:(S.brand && S.brand.company) || "", total:"₹1,000.00", count:"1", invoices:"INV/TEST/001 – ₹1,000.00", invoice_list_short:"INV/TEST/001", oldest_days:"0", earliest_due:dmy(todayUTC()), as_of:dmy(todayUTC()), signature:""};
-  const params = String(S.comms.wa.templateParams || "").split("|").map(x => x.trim()).filter(Boolean).map(x => fill(x, sample));
-  btn.disabled = true;
-  try { const r = await api("POST", "/api/test/whatsapp", {to: num, params, name: "Test Customer"}); toast(`Test WhatsApp sent to +${num}${r.id ? " (ID " + r.id + ")" : ""}`); }
-  catch(err){ toast(err.message); }
-  btn.disabled = false;
-};
 async function loadServerConfig(){
   try{
-    const cfg = await api("GET", "/api/config"); S.waProvider = cfg.waProvider;
+    const cfg = await api("GET", "/api/config");
     $("#srvServer").querySelectorAll("[name]").forEach(el => { if (el.dataset.secret !== undefined){ el.value = ""; el.placeholder = cfg[el.name + "Set"] ? "Saved ••••••••" : "Not set"; } else el.value = cfg[el.name] ?? ""; if ((cfg.envLocked || []).includes(el.name)){ el.disabled = true; el.title = "Set by an environment variable on the server"; } });
     const ok = x => x ? "✓" : "✗";
-    waProvUi();
-    $("#srvStatus").innerHTML = `Email ${ok(cfg.emailReady)} · WhatsApp${cfg.waProvider === "11za" ? " (11za)" : ""} ${ok(cfg.waReady)} · OmniDim ${ok(cfg.omniReady)}${(cfg.envLocked||[]).length ? " · Some fields are set by environment variables and can only be changed on the server." : ""}`;
+    $("#srvStatus").innerHTML = `Email ${ok(cfg.emailReady)} · WhatsApp (main number) ${ok(cfg.waReady)} · OmniDim ${ok(cfg.omniReady)}${(cfg.envLocked||[]).length ? " · Some fields are set by environment variables and can only be changed on the server." : ""}`;
   }catch(e){ $("#srvStatus").textContent = e.message; }
 }
 async function saveServerConfig(){
@@ -2505,7 +2493,7 @@ function setView(v){
   document.querySelectorAll("header.top [data-only]").forEach(el => el.classList.toggle("offview", el.dataset.only !== v));
   if (v === "upload"){ renderUploadView(); if (SERVER) refreshBcUploadCard(); }
   if (v === "cxo"){ renderCxo(); loadAllReports(); }
-  if (v === "settings"){ renderSettings(); if ($("#stabs [aria-selected=true]")?.dataset.st === "groups") renderGroupEditor(); renderComms(); if (!brDirty) renderBrandForm(); const st = $("#stabs [aria-selected=true]"); if (st && st.dataset.st === "server" && SERVER) loadServerConfig(); if (st && st.dataset.st === "db" && SERVER) loadDb(); }
+  if (v === "settings"){ renderSettings(); if ($("#stabs [aria-selected=true]")?.dataset.st === "groups") renderGroupEditor(); if ($("#stabs [aria-selected=true]")?.dataset.st === "wa"){ WAE = null; renderWaSettings(); } renderComms(); if (!brDirty) renderBrandForm(); const st = $("#stabs [aria-selected=true]"); if (st && st.dataset.st === "server" && SERVER) loadServerConfig(); if (st && st.dataset.st === "db" && SERVER) loadDb(); }
   renderGbar();
   $("#pgTitle").innerHTML = VIEW_TITLES[v][0]; $("#pgSub").textContent = VIEW_TITLES[v][1]; if (v === "dash" && V) renderKpis();
   if (v === "cust"){ renderCustView(); loadAllReports(); }
@@ -3474,6 +3462,138 @@ $("#dbRestoreFile").onchange = async e => {
   }catch(err){ toast(err.message || "That file could not be read."); }
 };
 
+/* ---------- WhatsApp numbers (channels) ---------- */
+S.waCreds = {};
+function waChannelList(){
+  const w = S.comms.wa || {};
+  return [{id:"main", name: w.mainName || "Main number", number: w.businessNumber || "", mode: w.mode || "template", templateName: w.templateName || "", templateLang: w.templateLang || "en", templateParams: w.templateParams || ""},
+    ...(Array.isArray(w.channels) ? w.channels : []).filter(c => c && c.id && c.id !== "main").map(c => ({mode:"template", templateLang:"en", templateParams:"", ...c}))];
+}
+function waChannelFor(cn){
+  const list = waChannelList(), id = ((S.comms.wa || {}).catChannel || {})[groupOf(cn)];
+  return list.find(c => c.id === id) || list[0];
+}
+const waProv = id => (S.waCreds[id] || {}).provider || "11za";
+async function loadWaCreds(){
+  if (!SERVER) return;
+  try { const r = await api("GET", "/api/wa/channels"); S.waCreds = Object.fromEntries((r.channels || []).map(c => [c.id, c])); } catch {}
+}
+let WAE = null, WAE_REMOVED = [];
+const waSlug = name => { let b = String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 18) || "wa"; if (b === "main") b = "main2"; let id = b, i = 2; while ((WAE || []).some(c => c.id === id)) id = b + "_" + i++; return id; };
+const waParamCount = t => String(t || "").split("|").map(x => x.trim()).filter(Boolean).length;
+function renderWaSettings(){
+  if (!WAE){ WAE = waChannelList().map(c => ({...c, cred: {}})); WAE_REMOVED = []; $("#waCatMap").innerHTML = ""; }
+  const catsOf = id => S.groups.filter(g => (((S.comms.wa || {}).catChannel || {})[g.code] || "main") === id && (id !== "main" || true));
+  $("#waChans").innerHTML = WAE.map((c, i) => {
+    const cr = S.waCreds[c.id] || {}, prov = c.cred.provider || cr.provider || "11za", lk = k => (cr.locked || []).includes(k) ? "disabled title=\"Set by an environment variable on the server\"" : "";
+    const sec = (k, ph) => `${cr[k + "Set"] ? "Saved ••••••••" : ph}`;
+    const cats = S.groups.filter(g => ((((S.comms.wa || {}).catChannel || {})[g.code]) || "main") === c.id);
+    return `<div class="wach" data-wi="${i}">
+      <div class="wh"><b>${esc(c.name || "New number")}</b><span class="num">${c.id === "main" ? "default" : "ID " + esc(c.id)}</span>
+        ${SERVER ? `<span class="st ${cr.ready ? "ok" : "no"}">${cr.ready ? "Ready" : cr.id ? "Not set up" : "New, save first"}</span>` : ""}
+        <span class="cats">${cats.slice(0, 12).map(g => `<span class="gtag">${esc(g.code)}</span>`).join("")}</span><span class="sp"></span>
+        ${c.id !== "main" ? `<button type="button" class="btn sm ghost" data-wrm="${i}">Remove</button>` : ""}</div>
+      <div class="frow">
+        <label class="fld">Name<input data-wf="name" value="${esc(c.name)}" placeholder="e.g. PTFE sales" maxlength="40"></label>
+        <label class="fld">WhatsApp business number<input data-wf="number" value="${esc(c.number)}" placeholder="+91 98xxx xxxxx"></label>
+        ${SERVER ? `<label class="fld">Provider<select data-wc="provider" ${lk("provider")}><option value="11za" ${prov === "11za" ? "selected" : ""}>11za</option><option value="meta" ${prov === "meta" ? "selected" : ""}>Meta WhatsApp Cloud API</option></select></label>` : ""}
+      </div>
+      ${SERVER ? (prov === "11za" ? `<div class="frow">
+        <label class="fld">11za auth token<input data-wc="elevenzaToken" type="password" autocomplete="new-password" placeholder="${esc(sec("elevenzaToken", "Not set"))}" ${lk("elevenzaToken")}></label>
+        <label class="fld">Origin website<input data-wc="elevenzaOrigin" type="url" value="${esc(c.cred.elevenzaOrigin ?? cr.elevenzaOrigin ?? "")}" placeholder="https://urjafabrics.com/" ${lk("elevenzaOrigin")}></label>
+        <label class="fld">11za API URL<input data-wc="elevenzaUrl" type="url" value="${esc(c.cred.elevenzaUrl ?? cr.elevenzaUrl ?? "")}" placeholder="Standard sendTemplate URL" ${lk("elevenzaUrl")}></label></div>`
+        : `<div class="frow">
+        <label class="fld">Phone number ID<input data-wc="waPhoneNumberId" value="${esc(c.cred.waPhoneNumberId ?? cr.waPhoneNumberId ?? "")}" ${lk("waPhoneNumberId")}></label>
+        <label class="fld">Permanent access token<input data-wc="waToken" type="password" autocomplete="new-password" placeholder="${esc(sec("waToken", "Not set"))}" ${lk("waToken")}></label>
+        <label class="fld">Graph API version<input data-wc="waApiVersion" value="${esc(c.cred.waApiVersion ?? cr.waApiVersion ?? "")}" placeholder="v21.0" ${lk("waApiVersion")}></label>
+        <label class="fld">Send method<select data-wf="mode"><option value="template" ${c.mode !== "text" ? "selected" : ""}>Approved template</option><option value="text" ${c.mode === "text" ? "selected" : ""}>Free text (within 24 h of customer's message)</option></select></label></div>`) : ""}
+      <div class="frow">
+        <label class="fld">Approved template name<input data-wf="templateName" value="${esc(c.templateName)}" placeholder="payment_reminder"></label>
+        <label class="fld" style="max-width:140px">Language code<input data-wf="templateLang" value="${esc(c.templateLang)}" placeholder="en"></label>
+      </div>
+      <label class="fld">Template body variables, in order <span class="vc" data-vc>${waParamCount(c.templateParams)} values</span><input data-wf="templateParams" value="${esc(c.templateParams)}" placeholder="{contact}|{total}|{count}|{invoice_list_short}|{oldest_days}"><span class="h">Separated by |. Must match the number of {{1}}, {{2}}… in this number's approved template.</span></label>
+      ${SERVER && c.id !== "main" && cr.envNames ? `<div class="envh">On Render, keep the token permanently with <code>${esc(cr.envNames[prov === "11za" ? "elevenzaToken" : "waToken"])}</code>${prov === "11za" ? ` and <code>${esc(cr.envNames.elevenzaOrigin)}</code>` : ""}.</div>` : ""}
+      ${SERVER ? `<div class="tst"><label class="fld">Send a test from this number to<input data-wt inputmode="tel" placeholder="91 98765 43210"><span class="h">Uses the saved settings: click Save first.</span></label><button type="button" class="btn" data-wtest="${i}">Send test WhatsApp</button></div>` : ""}
+    </div>`;
+  }).join("");
+  $("#waChans").querySelectorAll(".wach").forEach(card => {
+    const c = WAE[+card.dataset.wi];
+    card.querySelectorAll("[data-wf]").forEach(el => el.addEventListener("input", () => {
+      c[el.dataset.wf] = el.value;
+      if (el.dataset.wf === "templateParams") card.querySelector("[data-vc]").textContent = waParamCount(el.value) + " values";
+      if (el.dataset.wf === "name"){ card.querySelector(".wh b").textContent = el.value || "New number"; renderWaCatMap(); }
+    }));
+    card.querySelectorAll("select[data-wf]").forEach(el => el.addEventListener("change", () => { c[el.dataset.wf] = el.value; }));
+    card.querySelectorAll("[data-wc]").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
+      c.cred[el.dataset.wc] = el.value; if (el.dataset.wc === "provider") renderWaSettings();
+    }));
+  });
+  $("#waChans").querySelectorAll("[data-wrm]").forEach(b => b.onclick = () => {
+    const c = WAE[+b.dataset.wrm]; if (b.dataset.armed !== "1"){ b.dataset.armed = "1"; b.textContent = "Click again to remove"; b.classList.add("danger"); return; }
+    WAE.splice(+b.dataset.wrm, 1); WAE_REMOVED.push(c.id); renderWaSettings(); toast(`${c.name || "Number"} removed. Click Save WhatsApp settings to keep this.`);
+  });
+  $("#waChans").querySelectorAll("[data-wtest]").forEach(b => b.onclick = () => waTest(WAE[+b.dataset.wtest], b));
+  renderWaCatMap();
+}
+function renderWaCatMap(){
+  const m = (S.comms.wa || {}).catChannel || {}, cur = {};
+  $("#waCatMap").querySelectorAll("select[data-wcat]").forEach(sel => cur[sel.dataset.wcat] = sel.value);
+  const opts = v => WAE.map(c => `<option value="${esc(c.id)}" ${v === c.id ? "selected" : ""}>${esc(c.name || c.id)}${c.id === "main" ? " (default)" : ""}</option>`).join("");
+  $("#waCatMap").innerHTML = S.groups.map(g => { const v = cur[g.code] ?? m[g.code] ?? "main"; return `<label><b>${esc(g.code)}<em>${esc(g.name)}</em></b><select data-wcat="${esc(g.code)}" class="${v !== "main" ? "cust" : ""}">${opts(WAE.some(c => c.id === v) ? v : "main")}</select></label>`; }).join("")
+    || `<div class="muted">Add customer categories in Settings → Customer categories.</div>`;
+  $("#waCatMap").querySelectorAll("select").forEach(sel => sel.onchange = () => sel.classList.toggle("cust", sel.value !== "main"));
+}
+$("#waAddCh").onclick = () => {
+  if (!WAE) renderWaSettings();
+  const id = waSlug("whatsapp_" + (WAE.length + 1));
+  WAE.push({id, name: "", number: "", mode: "template", templateName: "", templateLang: "en", templateParams: (WAE[0] && WAE[0].templateParams) || "", cred: {provider: "11za"}, isNew: true});
+  renderWaSettings();
+  const cards = $("#waChans").querySelectorAll(".wach"), last = cards[cards.length - 1]; last.scrollIntoView({block:"center"}); last.querySelector("[data-wf=name]").focus();
+};
+function collectWa(){
+  if (!WAE) return true;
+  const ren = {};
+  for (const c of WAE){
+    c.name = String(c.name || "").trim();
+    if (!c.name){ toast("Give every WhatsApp number a name"); return false; }
+    if (c.isNew){ const old = c.id, want = waSlug(c.name); if (want !== c.id && !WAE.some(x => x !== c && x.id === want)){ c.id = want; ren[old] = want; } }
+  }
+  const w = S.comms.wa = S.comms.wa || {}, main = WAE[0];
+  w.mainName = main.name; w.businessNumber = main.number.trim(); w.mode = main.mode || "template";
+  w.templateName = main.templateName.trim(); w.templateLang = main.templateLang.trim() || "en"; w.templateParams = main.templateParams.trim();
+  w.channels = WAE.slice(1).map(c => ({id: c.id, name: c.name, number: String(c.number || "").trim(), mode: c.mode || "template", templateName: String(c.templateName || "").trim(), templateLang: String(c.templateLang || "").trim() || "en", templateParams: String(c.templateParams || "").trim()}));
+  const map = {}; $("#waCatMap").querySelectorAll("select[data-wcat]").forEach(sel => { const v = ren[sel.value] || sel.value; if (v && v !== "main") map[sel.dataset.wcat] = v; });
+  w.catChannel = map;
+  return true;
+}
+async function saveWaCreds(){
+  if (!WAE) return;
+  let failed = 0;
+  for (const c of WAE){
+    const body = {id: c.id, ...c.cred};
+    if (!Object.keys(c.cred).length && !c.isNew) continue;
+    if (!body.provider) body.provider = (S.waCreds[c.id] || {}).provider || "11za";
+    try { await api("PUT", "/api/wa/creds", body); c.cred = {}; c.isNew = false; } catch(e){ failed++; toast(e.message); }
+  }
+  for (const id of WAE_REMOVED){ try { await api("DELETE", "/api/wa/creds/" + encodeURIComponent(id)); } catch {} }
+  WAE_REMOVED = [];
+  await loadWaCreds(); WAE = null; renderWaSettings();
+  if (!failed) toast("WhatsApp numbers saved");
+}
+async function waTest(c, btn){
+  const card = btn.closest(".wach"), raw = card.querySelector("[data-wt]").value.replace(/\D/g, "");
+  if (raw.length < 10){ toast("Enter the WhatsApp number with country code"); return; }
+  if (c.isNew || Object.keys(c.cred).length){ toast("Click Save WhatsApp settings first, then send the test"); return; }
+  const num = raw.length === 10 ? "91" + raw : raw;
+  const sample = {contact:"Test Customer", customer:"Test Customer", customer_no:"TEST-0001", company:(S.brand && S.brand.company) || "", total:"₹1,000.00", count:"1", invoices:"INV/TEST/001 – ₹1,000.00", invoice_list_short:"INV/TEST/001", oldest_days:"0", earliest_due:dmy(todayUTC()), as_of:dmy(todayUTC()), signature:""};
+  const saved = waChannelList().find(x => x.id === c.id) || c;
+  const params = String(saved.templateParams || "").split("|").map(x => x.trim()).filter(Boolean).map(x => fill(x, sample));
+  btn.disabled = true;
+  try { const r = await api("POST", "/api/test/whatsapp", {to: num, params, name: "Test Customer", channel: c.id}); toast(`Test WhatsApp sent from ${saved.name} to +${num}${r.id ? " (ID " + r.id + ")" : ""}`); }
+  catch(err){ toast(err.message); }
+  btn.disabled = false;
+}
+
 /* ---------- uploads view ---------- */
 S.uploads = [];
 function rowStats(rows){
@@ -3761,7 +3881,7 @@ if (SERVER){
 const smp = sampleData(); S.meta = smp.meta; S.rows = smp.rows; renderSettings(); render();
 
 async function boot(){
-  if (SERVER){ db = restDb(); dl = localDownloads; api("GET", "/api/config").then(c => { S.waProvider = c.waProvider; }).catch(() => {}); }
+  if (SERVER){ db = restDb(); dl = localDownloads; loadWaCreds(); }
   else {
     if (!window.claude || !window.claude.use) { S.groupsLoaded = true; captureCategories(); $("#btnExport").hidden = true; $("#btnCxoXls").hidden = true; $("#btnTemplate2").hidden = true; $("#btnReport").hidden = true; $("#btnCxoPdf").hidden = true; return; }
     const [d, x] = await Promise.all([window.claude.use("db"), window.claude.use("downloads")]);
