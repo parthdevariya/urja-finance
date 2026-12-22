@@ -6,8 +6,8 @@ RUN npm install --omit=dev && npm cache clean --force
 COPY *.js ./
 COPY public ./public
 ENV NODE_ENV=production DATA_DIR=/app/data PORT=3000
-RUN mkdir -p /app/data && chown -R node:node /app/data
-VOLUME ["/app/data"]
+RUN mkdir -p /app/data
+# /app/data is where a Render persistent disk is mounted; the disk is owned by root,
+# so the app runs as root inside the container to be able to write to it
 EXPOSE 3000
-USER node
 CMD ["node", "server.js"]
