@@ -2051,12 +2051,21 @@ const DEFAULT_COMMS = {
   server: {url: ""}
 };
 const TEMPLATE_KEYS = {email:["signature","subjOd","bodyOd","subjSoon","bodySoon"], wa:["msgOd","msgSoon","templateParams"], voice:["instructions"]};
-const PLACEHOLDERS = [["{contact}","contact person"],["{customer}","customer name"],["{customer_no}","customer code"],["{company}","your company"],["{total}","total of selected invoices"],["{count}","number of invoices"],["{invoices}","invoice list, one per line"],["{invoice_list_short}","invoice numbers, comma separated"],["{oldest_days}","most days overdue"],["{earliest_due}","earliest due date"],["{as_of}","report date"],["{signature}","email signature"]];
+// amount without the ₹ sign, for templates that already have ₹ before the variable
+const amt = n => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+// {inv1_no} {inv1_amount} {inv1_days} {inv1_due} … {inv10_…}; unused slots become "-" (WhatsApp rejects empty values)
+function invVars(ctx, list){
+  for (let i = 1; i <= 10; i++){ const r = list[i-1];
+    ctx[`inv${i}_no`] = r ? r.no : "-"; ctx[`inv${i}_amount`] = r ? r.amount : "-";
+    ctx[`inv${i}_days`] = r ? r.days : "-"; ctx[`inv${i}_due`] = r ? r.due : "-"; }
+  return ctx;
+}
+const PLACEHOLDERS = [["{contact}","contact person"],["{customer}","customer name"],["{customer_no}","customer code"],["{company}","your company"],["{total}","total of selected invoices"],["{total_amount}","total without ₹ sign"],["{inv1_no}","1st invoice number (also inv2_…, up to inv10_)"],["{inv1_amount}","1st invoice amount, without ₹"],["{inv1_days}","1st invoice days overdue"],["{inv1_due}","1st invoice due date"],["{count}","number of invoices"],["{invoices}","invoice list, one per line"],["{invoice_list_short}","invoice numbers, comma separated"],["{oldest_days}","most days overdue"],["{earliest_due}","earliest due date"],["{as_of}","report date"],["{signature}","email signature"]];
 function mergeComms(x){ const o = JSON.parse(JSON.stringify(DEFAULT_COMMS)); if (x) for (const k of Object.keys(o)) Object.assign(o[k], x[k] || {}); return o; }
 S.comms = mergeComms(); S.contacts = {};
 const getPath = (o, p) => p.split(".").reduce((a, k) => a == null ? a : a[k], o);
 const setPath = (o, p, v) => { const ks = p.split("."); let a = o; ks.slice(0,-1).forEach(k => a = a[k] = a[k] || {}); a[ks[ks.length-1]] = v; };
-function fill(tpl, ctx){ return String(tpl || "").replace(/\{([a-z_]+)\}/g, (m, k) => ctx[k] != null ? ctx[k] : m); }
+function fill(tpl, ctx){ return String(tpl || "").replace(/\{([a-z0-9_]+)\}/g, (m, k) => ctx[k] != null ? ctx[k] : m); }
 
 function parsePhones(str){
   const out = [], seen = new Set();
@@ -2084,8 +2093,9 @@ function draftCtx(c, rows, ch){
     contact: ct ? ct.replace(/\s*\(.*?\)\s*/g," ").trim() : "Sir/Madam", customer: c.c, customer_no: c.cn, company: (S.brand && S.brand.company) || S.meta?.company || "our company",
     total: inr(tot,2), count: String(rows.length), invoices: lines, invoice_list_short: rows.map(r => r.no).join(", "),
     oldest_days: String(Math.max(0, ...rows.map(r => r.od))), earliest_due: rows.length ? dmy(new Date(Math.min(...rows.map(r => fromIso(r.du))))) : "—",
-    as_of: dmy(V.asOf)
+    as_of: dmy(V.asOf), total_amount: amt(tot)
   };
+  invVars(ctx, rows.map(r => ({no: r.no, amount: amt(r.r), days: String(Math.max(0, r.od)), due: dmy(fromIso(r.du))})));
   ctx.signature = fill(S.comms.email.signature, ctx);
   return {ctx, tot};
 }
@@ -3585,7 +3595,8 @@ async function waTest(c, btn){
   if (raw.length < 10){ toast("Enter the WhatsApp number with country code"); return; }
   if (c.isNew || Object.keys(c.cred).length){ toast("Click Save WhatsApp settings first, then send the test"); return; }
   const num = raw.length === 10 ? "91" + raw : raw;
-  const sample = {contact:"Test Customer", customer:"Test Customer", customer_no:"TEST-0001", company:(S.brand && S.brand.company) || "", total:"₹1,000.00", count:"1", invoices:"INV/TEST/001 – ₹1,000.00", invoice_list_short:"INV/TEST/001", oldest_days:"0", earliest_due:dmy(todayUTC()), as_of:dmy(todayUTC()), signature:""};
+  const sample = {contact:"Test Customer", customer:"Test Customer", customer_no:"TEST-0001", company:(S.brand && S.brand.company) || "", total:"₹1,000.00", count:"1", invoices:"INV/TEST/001 – ₹1,000.00", invoice_list_short:"INV/TEST/001", oldest_days:"0", earliest_due:dmy(todayUTC()), as_of:dmy(todayUTC()), signature:"", total_amount:"1,000.00"};
+  invVars(sample, [{no:"INV/TEST/001", amount:"1,000.00", days:"0", due:dmy(todayUTC())}]);
   const saved = waChannelList().find(x => x.id === c.id) || c;
   const params = String(saved.templateParams || "").split("|").map(x => x.trim()).filter(Boolean).map(x => fill(x, sample));
   btn.disabled = true;
