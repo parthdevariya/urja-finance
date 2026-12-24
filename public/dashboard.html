@@ -1208,6 +1208,7 @@ tr.clickrow:hover td{background:var(--surface-2)}
             <option value="noemail">Missing email</option><option value="nomobile">Missing WhatsApp number</option><option value="edited">Contacts edited</option>
           </select>
           <button class="btn" type="button" id="custExport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3"/></svg>Export</button>
+          <button class="btn" type="button" id="custVcf" title="Download the customers shown as a phonebook file (.vcf) for your phone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2.5" width="14" height="19" rx="2"/><circle cx="12" cy="10" r="2.6"/><path d="M8 17a4 4 0 0 1 8 0"/></svg>Phonebook (.vcf)</button>
         </div>
       </div>
       <div class="tw" id="custWrap"></div>
@@ -2514,13 +2515,11 @@ function setView(v){
 $("#viewNav").querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
 
 /* ---------- customers view ---------- */
-function renderCustView(){
-  if (!V) return;
+function custList(){
   const q = $("#cq").value.trim().toLowerCase(), f = $("#cf").value;
   const cur = new Map(V.list.map(c => [c.cn, c])), last = lastActivityMap();
   let list = Object.values(S.dir).filter(d => inG(d.cn)).map(d => { const ct = contactOf(d.cn); const c = cur.get(d.cn); return {d, ct, c, last: last[d.cn]}; });
-  const tot = list.length, noEmail = list.filter(x => !x.ct.emails.length).length, noWa = list.filter(x => !x.ct.phones.some(p => p.wa)).length;
-  $("#custStats").innerHTML = `<div class="stat"><b>${tot}</b><span>Customers</span></div><div class="stat"><b>${list.filter(x => x.c && x.c.net > 0).length}</b><span>With outstanding</span></div><div class="stat"><b>${noEmail}</b><span>No email</span></div><div class="stat"><b>${noWa}</b><span>No WhatsApp no.</span></div>`;
+  const all = list;
   if (q) list = list.filter(x => [x.d.name, x.d.cn, gName(groupOf(x.d.cn)), x.ct.city, x.d.city, ...x.ct.people.map(p => p.name), ...x.ct.phones.map(p => p.num), ...x.ct.emails.map(e => e.email)].join(" ").toLowerCase().includes(q.replace(/^\+/, "")));
   if (f === "out") list = list.filter(x => x.c && x.c.net > 0);
   if (f === "overdue") list = list.filter(x => x.c && x.c.overdue > 0);
@@ -2528,6 +2527,12 @@ function renderCustView(){
   if (f === "nomobile") list = list.filter(x => !x.ct.phones.some(p => p.wa));
   if (f === "edited") list = list.filter(x => x.ct.edited);
   list.sort((a,b) => ((b.c ? b.c.net : 0) - (a.c ? a.c.net : 0)) || a.d.name.localeCompare(b.d.name));
+  return {all, list};
+}
+function renderCustView(){
+  if (!V) return;
+  const {all, list} = custList(), tot = all.length, noEmail = all.filter(x => !x.ct.emails.length).length, noWa = all.filter(x => !x.ct.phones.some(p => p.wa)).length;
+  $("#custStats").innerHTML = `<div class="stat"><b>${tot}</b><span>Customers</span></div><div class="stat"><b>${all.filter(x => x.c && x.c.net > 0).length}</b><span>With outstanding</span></div><div class="stat"><b>${noEmail}</b><span>No email</span></div><div class="stat"><b>${noWa}</b><span>No WhatsApp no.</span></div>`;
   const more = $("#custMore"); more.hidden = true;
   if (!list.length){ $("#custWrap").innerHTML = `<div class="empty">${tot ? "No customers match." : S.gf && Object.keys(S.dir).length ? "No customers in " + esc(gLabel(S.gf)) + "." : "Upload a report to build the customer list."}</div>`; return; }
   $("#custWrap").innerHTML = `<table class="rt t-dir"><thead><tr><th>Customer</th><th class="d-city">City</th><th>Contacts</th><th class="r">Outstanding</th><th class="r">Overdue</th><th>Last reminder</th><th class="d-rep">In reports</th><th></th></tr></thead><tbody>
@@ -2562,6 +2567,50 @@ $("#custExport").onclick = async e => {
     await saveWorkbook(wb, `Customers ${dmy(V.asOf)}${S.gf ? " " + (S.gf === NONE ? "Unassigned" : S.gf) : ""}`);
   }catch(err){ toast(err.message || "The file could not be created."); }
   btn.disabled = false;
+};
+
+/* ---------- phonebook (.vcf) export ---------- */
+const vEsc = v => String(v == null ? "" : v).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
+const vName = v => String(v || "").replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
+const SALUT = /^(mr|mrs|ms|miss|dr|shri|smt)\.?$/i;
+const vNice = s => /^[A-Z.\s]+$/.test(s) && s.replace(/[.\s]/g, "").length > 2 ? s.toLowerCase().replace(/(^|[\s.])([a-z])/g, (m, a, c) => a + c.toUpperCase()) : s;
+function vCard(cn){
+  const d = S.dir[cn] || {}, ct = contactOf(cn), company = vName(d.name || ct.customer || cn);
+  const people = ct.people.map(p => ({name: vName(p.name), role: String(p.role || "").trim()}))
+    .filter(p => p.name && p.name.toLowerCase() !== company.toLowerCase());
+  const main = people[0], L = ["BEGIN:VCARD", "VERSION:3.0"];
+  if (main){
+    const w = main.name.split(" ");
+    let pre = "";
+    if (w.length > 1 && SALUT.test(w[0])){ const t = w.shift().replace(/\.$/, "").toLowerCase(); pre = t[0].toUpperCase() + t.slice(1) + "."; }
+    const first = vNice(w.length > 1 ? w.slice(0, -1).join(" ") : w[0]), last = w.length > 1 ? vNice(w[w.length - 1]) : "";
+    L.push(`N:${vEsc(last)};${vEsc(first)};;${vEsc(pre)};`, `FN:${vEsc([first, last].filter(Boolean).join(" "))}`, `ORG:${vEsc(company)}`);
+    if (main.role) L.push(`TITLE:${vEsc(main.role)}`);
+  } else {
+    // no contact person known: the company itself is the contact
+    L.push("N:;;;;", `FN:${vEsc(company)}`, `ORG:${vEsc(company)}`, "X-ABShowAs:COMPANY");
+  }
+  [...ct.phones].sort((a, b) => (b.primary ? 1 : 0) - (a.primary ? 1 : 0)).forEach(p => {
+    const n = String(p.num || "").replace(/\D/g, ""); if (!n) return;
+    L.push(`TEL;TYPE=${p.wa || /mobile/i.test(p.label || "") ? "CELL" : "WORK"}${p.primary ? ",PREF" : ""}:+${n}`);
+  });
+  ct.emails.forEach(e => L.push(`EMAIL;TYPE=WORK${e.primary ? ",PREF" : ""}:${vEsc(e.email)}`));
+  const city = ct.city || d.city || "";
+  if (city) L.push(`ADR;TYPE=WORK:;;;${vEsc(city)};;;India`);
+  const g = groupOf(cn), note = [`Customer code: ${cn}`, g && gName(g) ? `Category: ${g} – ${gName(g)}` : "",
+    people.length > 1 ? "Other contacts: " + people.slice(1).map(p => p.name + (p.role ? " (" + p.role + ")" : "")).join(", ") : "",
+    ct.gstin ? "GSTIN: " + ct.gstin : ""].filter(Boolean).join("\n");
+  L.push(`NOTE:${vEsc(note)}`, "END:VCARD");
+  return L.join("\r\n");
+}
+const vcfBlob = cns => new Blob([cns.map(vCard).join("\r\n") + "\r\n"], {type: "text/vcard;charset=utf-8"});
+const fileSafe = s => String(s).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+$("#custVcf").onclick = async () => {
+  if (!V) return;
+  const cns = custList().list.filter(x => x.ct.phones.length || x.ct.emails.length).map(x => x.d.cn);
+  if (!cns.length){ toast("None of the customers shown has a phone number or email"); return; }
+  await saveFile(fileSafe(`Customers phonebook ${dmy(V.asOf)}${S.gf ? " " + (S.gf === NONE ? "Unassigned" : S.gf) : ""}`) + ".vcf", vcfBlob(cns));
+  toast(`${plural(cns.length, "contact")} in the phonebook file. Open it on your phone to add them.`);
 };
 
 /* ---------- activity view ---------- */
@@ -2674,12 +2723,12 @@ function renderProfile(){
         <div class="ctblock" style="margin-top:6px"><div class="row"><span class="k">Contact</span>${[...dd.cts].map(x => `<span>${esc(x)}</span>`).join(" · ") || "—"}</div><div class="row"><span class="k">Phone</span>${[...dd.phs].map(x => `<span class="num">${esc(x)}</span>`).join(" · ") || "—"}</div>${dd.first ? `<div class="row"><span class="k">Seen</span><span>${dmy(fromIso(dd.first))} to ${dmy(fromIso(dd.last))}</span></div>` : ""}</div></details>
       <div><div class="label" style="margin-bottom:4px">Reminder history</div>${hist.length ? `<ul class="log">${hist.map(l => { const st = statusOf(l); return `<li><b>${CH_LABEL[l.ch]}</b><span class="num">${esc(fmtWhen(l.at))}</span><span class="chip ${st.c}">${st.t}</span>${l.to ? `<span class="num">${esc(l.ch === "email" ? l.to : fmtPhone(l.to))}</span>` : ""}${l.amount ? `<span class="num">${inr(l.amount)}</span>` : ""}</li>`; }).join("")}</ul>` : `<div class="muted" style="font-size:12px">No reminders sent yet.</div>`}</div>
     </div>
-    <div class="sf"><span class="note">${db ? "Saved for everyone on this dashboard" : "Saved on this screen only"}</span><button class="btn ghost" type="button" id="pfCancel">Cancel</button><button class="btn primary" type="button" id="pfSave">Save contacts</button></div>`;
+    <div class="sf"><span class="note">${db ? "Saved for everyone on this dashboard" : "Saved on this screen only"}</span><button class="btn ghost" type="button" id="pfVcf" title="Download this customer's saved contact as a phonebook file (.vcf)">Save to phonebook</button><button class="btn ghost" type="button" id="pfCancel">Cancel</button><button class="btn primary" type="button" id="pfSave">Save contacts</button></div>`;
   wireProfile();
 }
 function wireProfile(){
   const sh = $("#pfSheet");
-  $("#pfClose").onclick = closeProfile; $("#pfCancel").onclick = closeProfile;
+  $("#pfVcf").onclick = () => saveFile(fileSafe(P.name) + ".vcf", vcfBlob([P.cn])); $("#pfClose").onclick = closeProfile; $("#pfCancel").onclick = closeProfile;
   sh.querySelectorAll("[data-e]").forEach(el => el.addEventListener(el.type === "checkbox" ? "change" : "input", () => {
     const path = el.dataset.e.split("."), v = el.type === "checkbox" ? el.checked : el.value;
     if (path.length === 1) P.d[path[0]] = v; else P.d[path[0]][+path[1]][path[2]] = v;
