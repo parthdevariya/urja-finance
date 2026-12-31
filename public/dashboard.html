@@ -2054,18 +2054,18 @@ const DEFAULT_COMMS = {
 const TEMPLATE_KEYS = {email:["signature","subjOd","bodyOd","subjSoon","bodySoon"], wa:["msgOd","msgSoon","templateParams"], voice:["instructions"]};
 // amount without the ₹ sign, for templates that already have ₹ before the variable
 const amt = n => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
-// {inv1_no} {inv1_amount} {inv1_days} {inv1_due} … {inv10_…}; unused slots become "-" (WhatsApp rejects empty values)
+// {inv1_no} {inv1_amount} {inv1_days} {inv1_due} {inv1_line} … {inv20_…}; unused slots become "-" (WhatsApp rejects empty values)
 // "UI/26-27/05594 – ₹18,325.40 – 8" — for templates whose text goes on with "days overdue"
 const invLine = r => `${r.no} – ₹${r.amount} – ${r.days}`;
 function invVars(ctx, list){
-  for (let i = 1; i <= 10; i++){ const r = list[i-1];
+  for (let i = 1; i <= 20; i++){ const r = list[i-1];
     ctx[`inv${i}_no`] = r ? r.no : "-"; ctx[`inv${i}_amount`] = r ? r.amount : "-";
     ctx[`inv${i}_days`] = r ? r.days : "-"; ctx[`inv${i}_due`] = r ? r.due : "-";
     ctx[`inv${i}_line`] = r ? invLine(r) : "-"; }
   ctx.__inv = list;
   return ctx;
 }
-const PLACEHOLDERS = [["{contact}","contact person"],["{customer}","customer name"],["{customer_no}","customer code"],["{company}","your company"],["{total}","total of selected invoices"],["{total_amount}","total without ₹ sign"],["{inv1_no}","1st invoice number (also inv2_…, up to inv10_)"],["{inv1_amount}","1st invoice amount, without ₹"],["{inv1_days}","1st invoice days overdue"],["{inv1_due}","1st invoice due date"],["{inv1_line}","1st invoice as “number – ₹amount – days” (up to inv10_line)"],["{count}","number of invoices"],["{invoices}","invoice list, one per line"],["{invoice_list_short}","invoice numbers, comma separated"],["{oldest_days}","most days overdue"],["{earliest_due}","earliest due date"],["{as_of}","report date"],["{signature}","email signature"]];
+const PLACEHOLDERS = [["{contact}","contact person"],["{customer}","customer name"],["{customer_no}","customer code"],["{company}","your company"],["{total}","total of selected invoices"],["{total_amount}","total without ₹ sign"],["{inv1_no}","1st invoice number (also inv2_…, up to inv20_)"],["{inv1_amount}","1st invoice amount, without ₹"],["{inv1_days}","1st invoice days overdue"],["{inv1_due}","1st invoice due date"],["{inv1_line}","1st invoice as “number – ₹amount – days” (up to inv20_line)"],["{count}","number of invoices"],["{invoices}","invoice list, one per line"],["{invoice_list_short}","invoice numbers, comma separated"],["{oldest_days}","most days overdue"],["{earliest_due}","earliest due date"],["{as_of}","report date"],["{signature}","email signature"]];
 function mergeComms(x){ const o = JSON.parse(JSON.stringify(DEFAULT_COMMS)); if (x) for (const k of Object.keys(o)) Object.assign(o[k], x[k] || {}); return o; }
 S.comms = mergeComms(); S.contacts = {};
 const getPath = (o, p) => p.split(".").reduce((a, k) => a == null ? a : a[k], o);
